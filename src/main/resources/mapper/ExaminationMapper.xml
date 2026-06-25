@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.dao.ExaminationMapper">
+
+    <!-- 分页查询 -->
+    <select id="selectPageWithCondition" resultType="com.example.dao.Examination">
+        SELECT * FROM examination
+        <where>
+            <if test="patientId != null">
+                AND patient_id = #{patientId}
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="doctorId != null">
+                AND doctor_id = #{doctorId}
+            </if>
+            <if test="nurseId != null">
+                AND nurse_id = #{nurseId}
+            </if>
+        </where>
+        ORDER BY creat_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <!-- 查询总数 -->
+    <select id="countWithCondition" resultType="int">
+        SELECT COUNT(*) FROM examination
+        <where>
+            <if test="patientId != null">
+                AND patient_id = #{patientId}
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="doctorId != null">
+                AND doctor_id = #{doctorId}
+            </if>
+            <if test="nurseId != null">
+                AND nurse_id = #{nurseId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 更新检查状态 -->
+    <update id="updateStatus">
+        UPDATE examination SET status = #{status}, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <!-- 更新检查结果 -->
+    <update id="updateResult">
+        UPDATE examination SET result = #{result}, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <!-- 统计检查数量（按状态分组）- 支持 doctorId 和 nurseId -->
+    <select id="statisticsByStatus" resultType="java.util.HashMap">
+        SELECT status, COUNT(*) as count FROM examination
+        <where>
+            <if test="doctorId != null">
+                AND doctor_id = #{doctorId}
+            </if>
+            <if test="nurseId != null">
+                AND nurse_id = #{nurseId}
+            </if>
+            <if test="startTime != null and startTime != ''">
+                AND creat_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                AND creat_time &lt;= #{endTime}
+            </if>
+        </where>
+        GROUP BY status
+    </select>
+
+    <!-- 获取总检查数量 - 支持 doctorId 和 nurseId -->
+    <select id="getTotalCount" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM examination
+        <where>
+            <if test="doctorId != null">
+                AND doctor_id = #{doctorId}
+            </if>
+            <if test="nurseId != null">
+                AND nurse_id = #{nurseId}
+            </if>
+            <if test="startTime != null and startTime != ''">
+                AND creat_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                AND creat_time &lt;= #{endTime}
+            </if>
+        </where>
+    </select>
+
+</mapper>

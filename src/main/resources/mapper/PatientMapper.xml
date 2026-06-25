@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.dao.PatientMapper">
+    
+    <resultMap id="BaseResultMap" type="com.example.dao.Patient">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="hospital_no" property="hospitalNo"/>
+        <result column="name" property="name"/>
+        <result column="gender" property="gender"/>
+        <result column="age" property="age"/>
+        <result column="medical_history" property="medicalHistory"/>
+        <result column="allergy_history" property="allergyHistory"/>
+        <result column="status" property="status"/>
+        <result column="phone" property="phone"/>
+        <result column="admission_date" property="admissionDate"/>
+        <result column="bed_no" property="bedNo"/>
+        <result column="doctor_id" property="doctorId"/>
+        <result column="creat_time" property="creatTime"/>
+        <result column="update_time" property="updateTime"/>
+        <!-- 非数据库字段映射 -->
+        <result column="symptoms" property="symptom"/>
+        <result column="diagnosis" property="diagnosis"/>
+        <result column="prescription" property="advice"/>
+        <result column="treatment_plan" property="treatmentPlan"/>
+        <result column="treatment_plan" property="treatment"/>
+    </resultMap>
+    
+    <!-- 根据ID查询病人详情（关联最新的病历） -->
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT 
+            p.*,
+            mr.symptoms,
+            mr.diagnosis,
+            mr.prescription,
+            mr.treatment_plan
+        FROM patient p
+        LEFT JOIN medical_record mr ON mr.patient_id = p.id
+        WHERE p.id = #{id}
+        ORDER BY mr.creat_time DESC
+        LIMIT 1
+    </select>
+    
+    <!-- 条件分页查询 - 使用 MAX 聚合函数解决 only_full_group_by 问题 -->
+    <select id="findByCondition" resultMap="BaseResultMap" parameterType="map">
+        SELECT 
+            p.*,
+            MAX(mr.symptoms) as symptoms,
+            MAX(mr.diagnosis) as diagnosis,
+            MAX(mr.prescription) as prescription,
+            MAX(mr.treatment_plan) as treatment_plan
+        FROM patient p
+        LEFT JOIN medical_record mr ON mr.patient_id = p.id
+        <where>
+            <if test="name != null and name != ''">
+                AND p.name LIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="hospitalNo != null and hospitalNo != ''">
+                AND p.hospital_no LIKE CONCAT('%', #{hospitalNo}, '%')
+            </if>
+            <if test="gender != null and gender != ''">
+                AND p.gender = #{gender}
+            </if>
+            <if test="status != null">
+                AND p.status = #{status}
+            </if>
+            <if test="doctorId != null">
+                AND p.doctor_id = #{doctorId}
+            </if>
+            <if test="doctorIds != null and doctorIds.size() > 0">
+        		AND p.doctor_id IN
+        		<foreach collection="doctorIds" item="id" open="(" separator="," close=")">
+            		#{id}
+        		</foreach>
+    		</if>
+    		<if test="patientIds != null and patientIds.size() > 0">
+    			AND p.id IN
+    			<foreach collection="patientIds" item="id" open="(" separator="," close=")">
+        			#{id}
+    			</foreach>
+			</if>
+    		<if test="admitDateStart != null">
+        		AND p.admission_date >= #{admitDateStart}
+    		</if>
+    		<if test="admitDateEnd != null">
+        		AND p.admission_date &lt;= #{admitDateEnd}
+    		</if>
+        </where>
+        GROUP BY p.id
+        ORDER BY p.creat_time DESC
+        <if test="offset != null and limit != null">
+            LIMIT #{offset}, #{limit}
+        </if>
+    </select>
+    
+    <!-- 统计数量 -->
+    <select id="countByCondition" resultType="int" parameterType="map">
+        SELECT COUNT(*) FROM patient
+        <where>
+            <if test="name != null and name != ''">
+                name LIKE CONCAT('%', #{name}, '%')
+            </if>
+            <if test="hospitalNo != null and hospitalNo != ''">
+                AND hospital_no LIKE CONCAT('%', #{hospitalNo}, '%')
+            </if>
+            <if test="gender != null and gender != ''">
+                AND gender = #{gender}
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+            <if test="doctorId != null">
+                AND doctor_id = #{doctorId}
+            </if>
+            <if test="doctorIds != null and doctorIds.size() > 0">
+            	AND doctor_id IN
+            	<foreach collection="doctorIds" item="id" open="(" separator="," close=")">
+                	#{id}
+            	</foreach>
+        		</if>
+        	<!-- ★ 新增：护士关联的病人ID列表 -->
+        	<if test="patientIds != null and patientIds.size() > 0">
+            	AND id IN
+            	<foreach collection="patientIds" item="id" open="(" separator="," close=")">
+                	#{id}
+            	</foreach>
+        	</if>
+        	<!-- ★ 新增：入院日期范围 -->
+        	<if test="admitDateStart != null">
+            	AND admission_date >= #{admitDateStart}
+        	</if>
+        	<if test="admitDateEnd != null">
+            	AND admission_date &lt;= #{admitDateEnd}
+        	</if>
+        </where>
+    </select>
+    
+    <!-- 新增病人 -->
+    <insert id="insert" parameterType="com.example.dao.Patient" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO patient (
+            id_card, hospital_no, name, gender, age, 
+            medical_history, allergy_history, status, phone, 
+            admission_date, bed_no, doctor_id, creat_time, update_time
+        )
+        VALUES (
+            #{idCard}, #{hospitalNo}, #{name}, #{gender}, #{age},
+            #{medicalHistory}, #{allergyHistory}, 1, #{phone},
+            #{admissionDate}, #{bedNo}, #{doctorId}, NOW(), NOW()
+        )
+    </insert>
+    
+    <!-- 更新病人 -->
+    <update id="update" parameterType="com.example.dao.Patient">
+        UPDATE patient
+        <set>
+            <if test="name != null and name != ''">
+                name = #{name},
+            </if>
+            <if test="gender != null and gender != ''">
+                gender = #{gender},
+            </if>
+            <if test="age != null">
+                age = #{age},
+            </if>
+            <if test="phone != null and phone != ''">
+                phone = #{phone},
+            </if>
+            <if test="admissionDate != null">
+                admission_date = #{admissionDate},
+            </if>
+            <if test="bedNo != null and bedNo != ''">
+                bed_no = #{bedNo},
+            </if>
+            <if test="medicalHistory != null">
+                medical_history = #{medicalHistory},
+            </if>
+            <if test="allergyHistory != null">
+                allergy_history = #{allergyHistory},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+    
+    <!-- 删除病人 -->
+    <delete id="deleteById">
+        DELETE FROM patient WHERE id = #{id}
+    </delete>
+    
+    <!-- 出院（修改状态） -->
+    <update id="updateStatus">
+        UPDATE patient SET status = #{status}, update_time = NOW() WHERE id = #{id}
+    </update>
+    
+    <!-- ========== 统计方法 ========== -->
+    
+    <!-- 统计某医生负责的病人总数 -->
+    <select id="countByDoctor" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM patient
+        <where>
+            <if test="doctorId != null">
+                doctor_id = #{doctorId}
+            </if>
+        </where>
+    </select>
+    
+    <!-- 统计某医生负责的指定状态的病人数量 -->
+    <select id="countByStatus" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM patient
+        <where>
+            <if test="status != null">
+                status = #{status}
+            </if>
+            <if test="doctorId != null">
+                AND doctor_id = #{doctorId}
+            </if>
+        </where>
+    </select>
+    
+    <!-- 统计某医生今日新增病人数 -->
+    <select id="countTodayNew" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM patient
+        <where>
+            <if test="doctorId != null">
+                doctor_id = #{doctorId}
+            </if>
+            AND DATE(creat_time) = CURDATE()
+        </where>
+    </select>
+    
+</mapper>

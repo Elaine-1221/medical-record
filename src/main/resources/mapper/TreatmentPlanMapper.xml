@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.dao.TreatmentPlanMapper">
+    
+    <resultMap id="BaseResultMap" type="com.example.dao.TreatmentPlan">
+        <id column="id" property="id"/>
+        <result column="patient_id" property="patientId"/>
+        <result column="medical_record_id" property="medicalRecordId"/>
+        <result column="doctor_id" property="doctorId"/>
+        <result column="nurse_id" property="nurseId"/>
+        <!-- 使用正确的字段名 -->
+        <result column="content" property="content"/>
+        <result column="status" property="status"/>
+        <result column="remark" property="remark"/>
+        <result column="creat_time" property="creatTime"/>
+        <result column="update_time" property="updateTime"/>
+        
+        <association property="patient" javaType="com.example.dao.Patient" column="patient_id" select="selectPatientById"/>
+        <association property="medicalRecord" javaType="com.example.dao.MedicalRecord" column="medical_record_id" select="selectMedicalRecordById"/>
+        <association property="doctor" javaType="com.example.dao.User" column="doctor_id" select="selectUserById"/>
+        <association property="nurse" javaType="com.example.dao.User" column="nurse_id" select="selectUserById"/>
+    </resultMap>
+    
+    <select id="selectPatientById" resultType="com.example.dao.Patient">
+        SELECT * FROM patient WHERE id = #{id}
+    </select>
+    
+    <select id="selectMedicalRecordById" resultType="com.example.dao.MedicalRecord">
+        SELECT * FROM medical_record WHERE id = #{id}
+    </select>
+    
+    <select id="selectUserById" resultType="com.example.dao.User">
+        SELECT id, username, real_name as realName, role, phone, department FROM user WHERE id = #{id}
+    </select>
+    
+    <!-- 修复：使用 content 而不是 plan_content -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO treatment_plan (
+            patient_id, 
+            medical_record_id, 
+            doctor_id, 
+            nurse_id, 
+            content, 
+            status, 
+            remark,
+            creat_time, 
+            update_time
+        )
+        VALUES (
+            #{patientId}, 
+            #{medicalRecordId}, 
+            #{doctorId}, 
+            #{nurseId}, 
+            #{content}, 
+            #{status}, 
+            #{remark},
+            #{creatTime}, 
+            #{updateTime}
+        )
+    </insert>
+    
+    <!-- 修复：使用 content 而不是 plan_content -->
+    <update id="update">
+        UPDATE treatment_plan
+        <set>
+            <if test="patientId != null">patient_id = #{patientId},</if>
+            <if test="medicalRecordId != null">medical_record_id = #{medicalRecordId},</if>
+            <if test="doctorId != null">doctor_id = #{doctorId},</if>
+            <if test="nurseId != null">nurse_id = #{nurseId},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+    
+    <!-- 根据ID查询 -->
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT * FROM treatment_plan WHERE id = #{id}
+    </select>
+    
+    <!-- 条件分页查询 -->
+    <select id="findByCondition" resultMap="BaseResultMap" parameterType="map">
+        SELECT * FROM treatment_plan
+        <where>
+            <if test="patientName != null and patientName != ''">
+                patient_id IN (SELECT id FROM patient WHERE name LIKE CONCAT('%', #{patientName}, '%'))
+            </if>
+            <if test="patientId != null">
+                AND patient_id = #{patientId}
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="startTime != null">
+                AND creat_time >= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND creat_time &lt;= #{endTime}
+            </if>
+            <if test="role == 'doctor'">
+                AND doctor_id = #{userId}
+            </if>
+            <if test="role == 'nurse'">
+                AND nurse_id = #{userId}
+            </if>
+        </where>
+        ORDER BY creat_time DESC
+        <if test="offset != null and limit != null">
+            LIMIT #{offset}, #{limit}
+        </if>
+    </select>
+    
+    <!-- 统计数量 -->
+    <select id="countByCondition" resultType="int" parameterType="map">
+        SELECT COUNT(*) FROM treatment_plan
+        <where>
+            <if test="patientName != null and patientName != ''">
+                patient_id IN (SELECT id FROM patient WHERE name LIKE CONCAT('%', #{patientName}, '%'))
+            </if>
+            <if test="patientId != null">
+                AND patient_id = #{patientId}
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="startTime != null">
+                AND creat_time >= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND creat_time &lt;= #{endTime}
+            </if>
+            <if test="role == 'doctor'">
+                AND doctor_id = #{userId}
+            </if>
+            <if test="role == 'nurse'">
+                AND nurse_id = #{userId}
+            </if>
+        </where>
+    </select>
+    
+    <!-- 根据护士ID查询 -->
+    <select id="findByNurseId" resultMap="BaseResultMap">
+        SELECT * FROM treatment_plan WHERE nurse_id = #{nurseId} ORDER BY creat_time DESC
+    </select>
+    
+    <!-- 根据医生ID查询 -->
+    <select id="findByDoctorId" resultMap="BaseResultMap">
+        SELECT * FROM treatment_plan WHERE doctor_id = #{doctorId} ORDER BY creat_time DESC
+    </select>
+    
+    <!-- 统计某医生制定的方案数量 -->
+    <select id="countByDoctorId" resultType="int">
+        SELECT COUNT(*) FROM treatment_plan WHERE doctor_id = #{doctorId}
+    </select>
+    
+    <!-- 统计某护士负责的方案数量 -->
+    <select id="countByNurseId" resultType="int">
+        SELECT COUNT(*) FROM treatment_plan WHERE nurse_id = #{nurseId}
+    </select>
+    
+    <!-- 统计某医生的待执行任务数 -->
+    <select id="countPending" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM treatment_plan
+        WHERE doctor_id = #{doctorId}
+        AND status = '待执行'
+    </select>
+    <!-- 统计某护士今日任务数 -->
+    <select id="countTodayByNurseId" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM treatment_plan
+        WHERE nurse_id = #{nurseId}
+        AND DATE(creat_time) = CURDATE()
+    </select>
+    
+    <!-- 统计某护士待执行任务数 -->
+    <select id="countPendingByNurseId" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM treatment_plan
+        WHERE nurse_id = #{nurseId}
+        AND status = '待执行'
+    </select>
+    
+    <!-- 统计某护士已完成任务数 -->
+    <select id="countCompletedByNurseId" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM treatment_plan
+        WHERE nurse_id = #{nurseId}
+        AND status = '已完成'
+    </select>
+    
+</mapper>

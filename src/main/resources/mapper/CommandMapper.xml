@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.dao.CommandMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.dao.Command">
+        <id column="id" property="id"/>
+        <result column="keyword" property="keyword"/>
+        <result column="intent" property="intent"/>
+        <result column="target" property="target"/>
+        <result column="params" property="params"/>
+        <result column="response" property="response"/>
+        <result column="role" property="role"/>
+        <result column="priority" property="priority"/>
+        <result column="is_active" property="isActive"/>
+        <result column="usage_count" property="usageCount"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 匹配最佳指令 -->
+    <select id="findBestMatch" resultMap="BaseResultMap">
+        SELECT * FROM commands
+        WHERE keyword = #{keyword}
+          AND role = #{role}
+          AND is_active = 1
+        ORDER BY priority ASC
+        LIMIT 1
+    </select>
+
+    <!-- 增加使用次数 -->
+    <update id="incrementUsage">
+        UPDATE commands SET usage_count = usage_count + 1 WHERE id = #{id}
+    </update>
+
+    <!-- 管理端 CRUD -->
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT * FROM commands
+        ORDER BY priority ASC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM commands
+    </select>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT * FROM commands WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO commands (
+            keyword, intent, target, params, response, role, priority, is_active, usage_count
+        ) VALUES (
+            #{keyword}, #{intent}, #{target}, #{params}, #{response}, #{role}, #{priority}, #{isActive}, #{usageCount}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE commands
+        <set>
+            <if test="keyword != null">keyword = #{keyword},</if>
+            <if test="intent != null">intent = #{intent},</if>
+            <if test="target != null">target = #{target},</if>
+            <if test="params != null">params = #{params},</if>
+            <if test="response != null">response = #{response},</if>
+            <if test="role != null">role = #{role},</if>
+            <if test="priority != null">priority = #{priority},</if>
+            <if test="isActive != null">is_active = #{isActive},</if>
+            <if test="usageCount != null">usage_count = #{usageCount},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM commands WHERE id = #{id}
+    </delete>
+
+</mapper>

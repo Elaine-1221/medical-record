@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.dao.MedicalRecordMapper">
+    
+    <!-- 结果映射 - 添加 treatment_plan -->
+    <resultMap id="BaseResultMap" type="com.example.dao.MedicalRecord">
+        <id column="id" property="id"/>
+        <result column="patient_id" property="patientId"/>
+        <result column="doctor_id" property="doctorId"/>
+        <result column="symptoms" property="symptoms"/>
+        <result column="diagnosis" property="diagnosis"/>
+        <result column="prescription" property="prescription"/>
+        <result column="treatment_plan" property="treatmentPlan"/>
+        <result column="creat_time" property="creatTime"/>
+        <result column="update_time" property="updateTime"/>
+        <!-- 关联病人信息 -->
+        <association property="patient" column="patient_id" select="com.example.dao.PatientMapper.findById"/>
+    </resultMap>
+    
+    <!-- 根据ID查询 -->
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT * FROM medical_record WHERE id = #{id}
+    </select>
+    
+    <!-- 根据病人ID查询所有病历 -->
+    <select id="findByPatientId" resultMap="BaseResultMap">
+        SELECT * FROM medical_record WHERE patient_id = #{patientId} ORDER BY creat_time DESC
+    </select>
+    
+    <!-- 条件分页查询 -->
+    <select id="findByCondition" resultMap="BaseResultMap" parameterType="map">
+        SELECT * FROM medical_record
+        <where>
+            <if test="patientId != null">
+                patient_id = #{patientId}
+            </if>
+            <if test="diagnosis != null and diagnosis != ''">
+                AND diagnosis LIKE CONCAT('%', #{diagnosis}, '%')
+            </if>
+        </where>
+        ORDER BY creat_time DESC
+        <if test="offset != null and limit != null">
+            LIMIT #{offset}, #{limit}
+        </if>
+    </select>
+    
+    <!-- 统计数量 -->
+    <select id="countByCondition" resultType="int" parameterType="map">
+        SELECT COUNT(*) FROM medical_record
+        <where>
+            <if test="patientId != null">
+                patient_id = #{patientId}
+            </if>
+            <if test="diagnosis != null and diagnosis != ''">
+                AND diagnosis LIKE CONCAT('%', #{diagnosis}, '%')
+            </if>
+        </where>
+    </select>
+    
+    <!-- 添加 treatment_plan -->
+    <insert id="insert" parameterType="com.example.dao.MedicalRecord" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO medical_record (
+            patient_id, doctor_id, symptoms, diagnosis, 
+            prescription, treatment_plan, creat_time, update_time
+        )
+        VALUES (
+            #{patientId}, #{doctorId}, #{symptoms}, #{diagnosis},
+            #{prescription}, #{treatmentPlan}, NOW(), NOW()
+        )
+    </insert>
+    
+    <!-- 更新病历 - 添加 treatment_plan -->
+    <update id="update" parameterType="com.example.dao.MedicalRecord">
+        UPDATE medical_record SET
+            symptoms = #{symptoms},
+            diagnosis = #{diagnosis},
+            prescription = #{prescription},
+            treatment_plan = #{treatmentPlan},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+    
+    <!-- 删除病历 -->
+    <delete id="deleteById">
+        DELETE FROM medical_record WHERE id = #{id}
+    </delete>
+    
+</mapper>
